@@ -1,0 +1,69 @@
+# we have to stop part 1 continer befoe running it because it uses the same port
+
+services:
+    # jupyterLab with Spark and the Kafka connector on http://localhost:8889
+    notebook:
+        build:
+            context: .
+        command: start-notebook.py --NotebookApp.token='' --NotebookApp.password='' --no-browser
+        volumes:
+            - type: bind
+              source: ..                    # the whole repo so Part 1 files can be read
+              target: /home/jovyan/project
+        ports:
+            - 8889:8888
+            - 4040:4040                     # Spark UI while a Spark session runs
+
+    # Part 2 one Kafka broker (no ZooKeeper)
+    kafka:
+        image: apache/kafka:3.8.1
+        container_name: kafka
+        ports:
+            - 9094:9094                     
+        environment:
+            KAFKA_NODE_ID: 1
+            KAFKA_PROCESS_ROLES: broker,controller
+            KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+            KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+            KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+            KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+            KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+            KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+            KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+            KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+            KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+            KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+            KAFKA_HEAP_OPTS: -Xmx512m -Xms512m   
+        healthcheck:
+            test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+            interval: 5s
+            timeout: 10s
+            retries: 20
+
+    # creates the topic "faa-delays" at start-up
+    kafka-init:
+        image: apache/kafka:3.8.1
+        container_name: kafka-init
+        depends_on:
+            kafka:
+                condition: service_healthy
+        entrypoint: ["/bin/sh", "-c"]
+        command:
+            - /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic faa-delays --partitions 3 --replication-factor 1
+        restart: "no"
+
+    # FAA producer (live API and replay of the recorded file if the API fails)
+    faa-producer:
+        build: ./producer
+        container_name: faa-producer
+        environment:
+            KAFKA_BOOTSTRAP: kafka:9092
+            MODE: auto                      # auto | live | replay
+            RATE: "20"                      # replay mode: messages per second
+            LATE_PROB: "0"                  # replay mode: fraction of late events
+        volumes:
+            - ./recorded:/app/recorded    # the recording is saved in the repo folder
+        depends_on:
+            kafka-init:
+                condition: service_completed_successfully
+        restart: "no"
