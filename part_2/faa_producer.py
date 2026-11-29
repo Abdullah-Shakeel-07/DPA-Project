@@ -4,151 +4,148 @@ FAA producer: sends live US airport delays to Kafka.
 The FAA publishes the current delays at US airports here:
     https://nasstatus.faa.gov/api/airport-status-information   (XML)
 
-Live mode: ask the FAA API every minute, send each delay to Kafka,
-and save every raw response in a file (the recording).
+This script has three modes:
+live : ask the FAA API every minute send each delay to Kafka and save every raw response in a file (the recording)
+replay : read a recorded file and send the same delays again with their original FAA time as event time
+auto : start in live mode, and switch to replay mode when the API does not answer (this is the default)
 
-One JSON message is sent per delay, for example:
-
-    {"event_time": "2026-11-24T14:06:21Z", "airport": "BWI",
-     "delay_type": "General Arrival/Departure Delay Info", "direction": "Departure",
-     "reason": "VOL:Compacted Demand", "min_delay": "16 minutes", "max_delay": "30 minutes",
-     "avg_delay": null, "trend": "Increasing", "fetched_at": "2026-11-24T14:06:40Z", "mode": "live"}
-
-The message key is the airport code (e.g. "BWI").
-
-    python faa_producer.py                                  # topic "faa-delays"
-    python faa_producer.py --dry-run --limit 10             # print instead of sending
-
-From your laptop (outside Docker): pip install confluent-kafka requests, then add --bootstrap localhost:9094
-Stop it with Ctrl-C.
 """
 import argparse
 import json
 import os
+import random
 import time
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 
 API_URL = "https://nasstatus.faa.gov/api/airport-status-information"
-HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_RECORD = os.path.join(HERE, "..", "recorded", "faa_live.jsonl")     # written in live mode
+FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "recorded")
+RECORD_FILE = os.path.join(FOLDER, "faa_live.jsonl")
+SAMPLE_FILE = os.path.join(FOLDER, "faa_sample.jsonl")
+TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 
-def now_iso():
-    """Current UTC time in ISO-8601, e.g. 2026-11-24T14:06:40Z"""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+def now():
+    return datetime.now(timezone.utc).strftime(TIME_FORMAT)
 
 
-def faa_time_to_iso(text):
-    """'Tue Nov 24 14:06:21 2026 GMT' -> '2026-11-24T14:06:21Z'"""
-    t = datetime.strptime(text.strip(), "%a %b %d %H:%M:%S %Y GMT")
-    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def parse_response(xml_text, fetched_at, mode):
-    """Turn one FAA XML response into a list of events (one dict per delay)."""
+def read_delays(xml_text, fetched_at, mode):
     root = ET.fromstring(xml_text.replace("&#34;", '"'))
-    event_time = faa_time_to_iso(root.findtext("Update_Time"))
-    events = []
+    update_time = datetime.strptime(root.findtext("Update_Time"), "%a %b %d %H:%M:%S %Y GMT")
+    delays = []
     for delay_type in root.iter("Delay_type"):
-        name = delay_type.findtext("Name")
         for item in delay_type.iter():
-            if item.find("ARPT") is None:        # every delay has an airport code
+            if item.find("ARPT") is None:
                 continue
             direction = item.find("Arrival_Departure")
-            events.append({
-                "event_time": event_time,           # when the FAA updated the status (UTC)
+            delays.append({
+                "event_time": update_time.strftime(TIME_FORMAT),
                 "airport": item.findtext("ARPT"),
-                "delay_type": name,
+                "delay_type": delay_type.findtext("Name"),
                 "direction": direction.get("Type") if direction is not None else None,
                 "reason": item.findtext("Reason"),
                 "min_delay": item.findtext(".//Min"),
                 "max_delay": item.findtext(".//Max"),
                 "avg_delay": item.findtext(".//Avg"),
                 "trend": item.findtext(".//Trend"),
-                "fetched_at": fetched_at,           # when our producer received it (UTC)
+                "fetched_at": fetched_at,
                 "mode": mode,
             })
-    return events
+    return delays
 
 
-def live_events(record_file, every=60, max_errors=3):
-    """Ask the API every `every` seconds and yield the events.
-    Every raw response is also saved in record_file (one JSON line per response).
-    Stops (returns) after max_errors failed calls in a row (0 = never stop, keep trying)."""
+def live_delays(max_errors):
     errors = 0
     while True:
         try:
-            resp = requests.get(API_URL, timeout=30,
-                                headers={"User-Agent": "DPA-student-project/1.0 (university course)"})
+            resp = requests.get(API_URL, timeout=30, headers={"User-Agent": "DPA-student-project"})
             resp.raise_for_status()
-            fetched_at = now_iso()
-            events = parse_response(resp.text, fetched_at, "live")
-            with open(record_file, "a") as f:
+            fetched_at = now()
+            delays = read_delays(resp.text, fetched_at, "live")
+            with open(RECORD_FILE, "a") as f:
                 f.write(json.dumps({"fetched_at": fetched_at, "xml": resp.text}) + "\n")
-            print(f"{fetched_at} API ok: {len(events)} delays")
+            print(fetched_at, "API ok:", len(delays), "delays")
             errors = 0
-            for event in events:
-                yield event
+            yield from delays
         except Exception as err:
             errors += 1
-            print(f"API error ({errors} in a row): {err!r}")
-            if max_errors and errors >= max_errors:
+            print("API error:", err)
+            if errors == max_errors:
                 print("the API does not answer")
                 return
-        time.sleep(every)
+        time.sleep(60)
 
 
-def delivery_report(err, msg):
-    if err is not None:
-        print(f"delivery failed (key={msg.key()}): {err}")
+def replay_delays(late_prob):
+    with open(SAMPLE_FILE) as f:
+        for line in f:
+            saved = json.loads(line)
+            for delay in read_delays(saved["xml"], saved["fetched_at"], "replay"):
+                if random.random() < late_prob:
+                    t = datetime.strptime(delay["event_time"], TIME_FORMAT)
+                    t = t - timedelta(seconds=random.uniform(60, 600))
+                    delay["event_time"] = t.strftime(TIME_FORMAT)
+                    delay["mode"] = "replay-late"
+                yield delay
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Send FAA airport delays to a Kafka topic")
-    ap.add_argument("--bootstrap", default=os.getenv("KAFKA_BOOTSTRAP", "kafka:9092"),
-                    help="Kafka address (kafka:9092 inside Docker, localhost:9094 from your laptop)")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bootstrap", default=os.getenv("KAFKA_BOOTSTRAP", "kafka:9092"))
     ap.add_argument("--topic", default="faa-delays")
-    ap.add_argument("--every", type=float, default=60, help="live mode: seconds between two API calls")
-    ap.add_argument("--record-file", default=DEFAULT_RECORD, help="live mode: where the responses are saved")
-    ap.add_argument("--limit", type=int, default=0, help="stop after N messages (0 = never)")
-    ap.add_argument("--dry-run", action="store_true", help="print the messages, do not send them")
+    ap.add_argument("--mode", default=os.getenv("MODE", "auto"), choices=["auto", "live", "replay"])
+    ap.add_argument("--rate", type=float, default=float(os.getenv("RATE", "20")))
+    ap.add_argument("--late-prob", type=float, default=float(os.getenv("LATE_PROB", "0")))
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 
     producer = None
     if not args.dry_run:
         from confluent_kafka import Producer
-        producer = Producer({"bootstrap.servers": args.bootstrap, "client.id": "faa-producer"})
-        print(f"sending FAA delays to topic '{args.topic}' on {args.bootstrap} — Ctrl-C to stop")
-
-    def send(event):
-        value = json.dumps(event)
-        if producer is None:
-            print(f"key={event['airport']} value={value}")
-            return
-        while True:
-            try:
-                producer.produce(args.topic, key=event["airport"], value=value, callback=delivery_report)
-                break
-            except BufferError:              # local buffer full: wait for deliveries
-                producer.poll(1)
-        producer.poll(0)                     # serve delivery callbacks
+        producer = Producer({"bootstrap.servers": args.bootstrap})
+        print("sending FAA delays to topic", args.topic, "in", args.mode, "mode")
 
     sent = 0
+
+    def send(delay):
+        nonlocal sent
+        value = json.dumps(delay)
+        if producer is None:
+            print(value)
+        else:
+            producer.produce(args.topic, key=delay["airport"], value=value)
+            producer.poll(0)
+        sent += 1
+        return args.limit and sent >= args.limit
+
     try:
-        for event in live_events(args.record_file, args.every, 0):   # 0 = keep trying
-            send(event)
-            sent += 1
-            if args.limit and sent >= args.limit:
-                break
+        if args.mode in ("auto", "live"):
+            max_errors = 3 if args.mode == "auto" else 0
+            for delay in live_delays(max_errors):
+                if send(delay):
+                    return
+            if args.mode == "live":
+                return
+            print("switching to replay mode")
+
+        if not os.path.exists(SAMPLE_FILE):
+            print("no recorded file found:", SAMPLE_FILE)
+            return
+
+        for delay in replay_delays(args.late_prob):
+            if send(delay):
+                return
+            time.sleep(1 / args.rate)
+        print("end of the recorded file")
     except KeyboardInterrupt:
         pass
     finally:
         if producer is not None:
-            producer.flush(10)               # send what is still buffered
-        print(f"done: {sent} messages")
+            producer.flush(10)
+        print("done:", sent, "messages")
 
 
 if __name__ == "__main__":
