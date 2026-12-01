@@ -3,3 +3,4 @@ data/
 .DS_Store
 .ipynb_checkpoints/
 __pycache__/
+part_2/recorded/faa_live.jsonl
