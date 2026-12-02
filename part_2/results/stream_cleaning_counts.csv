@@ -1,0 +1,7 @@
+step,rows_left,rows_removed
+1. messages read from Kafka,29372,0
+2. event time and airport present,29372,0
+3. airport closures removed,11200,18172
+4. delay in minutes present,10810,390
+5. known US airport,10810,0
+6. duplicates removed,10800,10
