@@ -1,0 +1,4 @@
+watermark,late_events_sent,rows_dropped
+1 minute,72,3
+2 minutes,72,1
+15 minutes,72,0
