@@ -2,6 +2,8 @@
 
 Part 1: Volume
 
+Part 2 (Velocity, Kafka and Spark Structured Streaming) is in the part_2 folder. See part_2/README.md for how to run it.
+
 Group: Abdullah Shakeel, Salma Ellouxe
 
 ## Question
