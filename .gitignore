@@ -4,3 +4,5 @@ data/
 .ipynb_checkpoints/
 __pycache__/
 part_2/recorded/faa_live.jsonl
+part_2/output/
+part_2/checkpoints/
