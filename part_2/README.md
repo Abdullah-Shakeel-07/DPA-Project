@@ -106,8 +106,8 @@ The result files are in `results/`.
 
 * `stream_cleaning_counts.csv`: 29,372 messages read and 10,800 clean delays left. Most removed messages are airport closures (18,172), which are notices and not delays.
 * `event_delay_seconds.csv`: 99% of the events reach the producer less than 58 seconds after the FAA update so the watermark is 2 minutes.
-* `delay_spikes.csv`: 43 of 112 airport hours were at least 30 minutes above the usual delay. SFO had the most (18 hours on average 56 minutes above its usual delay) then RSW (10 hours).
-* `late_data_experiment.csv`: with 72 late events a 1 minute watermark dropped 3, a 2 minute watermark dropped 1 and a 15 minute watermark dropped 0.
+* `delay_spikes.csv`: 69 of 148 airport hours were at least 30 minutes above the usual delay. SFO had the most (25 hours), then SAN (13) and RSW (11).
+* `late_data_experiment.csv`: with 73 late events a 1 minute watermark dropped 2, a 2 minute watermark dropped 1 and a 15 minute watermark dropped 0. The late events are chosen at random so these numbers change a little from run to run.
 
 In live mode a spike is flagged about 2 minutes after the end of its hour (the watermark plus one 10 second trigger).
 
