@@ -1,0 +1,16 @@
+
+services:
+    pyspark-gf:
+        build:
+            context: .
+        container_name: dpa-part3
+        command: start-notebook.sh --IdentityProvider.token=''   # no token: only for a local machine
+        environment:
+            - SPARK_DRIVER_MEMORY=4G
+        ports:
+            - "127.0.0.1:8890:8888"   # Jupyter UI (localhost only because there is no token)
+            - "127.0.0.1:4041:4040"   # Spark UI
+        volumes:
+            - type: bind
+              source: ..                # the whole repo
+              target: /home/jovyan/project
