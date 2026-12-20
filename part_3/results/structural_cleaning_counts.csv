@@ -1,0 +1,8 @@
+step,vertices,edges,flights,note,vertices_removed,edges_removed
+raw graph,2036,7074,13708650,,0,0
+dangling edges removed,2036,6877,13423566,endpoint not in the Part 1 US airport table,0,197
+self-loops removed,2036,6877,13423566,,0,0
+duplicate edges removed,2036,6877,13423566,none expected (routes are aggregated),0,0
+weak edges removed,2036,6539,13422566,routes with fewer than 10 flights,0,338
+isolated vertices removed,345,6539,13422566,airports with no route in the graph,1691,0
+very small components removed,345,6539,13422566,components with fewer than 3 airports,0,0

@@ -1,0 +1,7 @@
+step,value
+clean flights read (Part 1),13708650
+clean airports read (Part 1),2036
+route-year rows,13378
+edges (one per route),7074
+flights covered by the edges,13708650
+vertices (one per airport),2036
