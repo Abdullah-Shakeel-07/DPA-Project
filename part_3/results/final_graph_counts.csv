@@ -1,0 +1,7 @@
+step,vertices,edges,flights,note,vertices_removed,edges_removed
+0. after R1 merge,2036,7074,13708650,,0,0
+1. dangling edges removed,2036,6947,13534568,territories,0,127
+2. self-loops removed,2036,6947,13534568,,0,0
+3. weak edges removed,2036,6603,13533551,fewer than 10 flights,0,344
+4. isolated vertices removed,346,6603,13533551,,1690,0
+5. very small components removed,346,6603,13533551,,0,0

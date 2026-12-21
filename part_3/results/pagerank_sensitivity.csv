@@ -1,0 +1,11 @@
+min_flights,pagerank,edges,top10_same,top20_same,rank_corr
+10,weighted,6603,10,20,1.0
+10,plain,6603,9,17,0.936
+20,weighted,6503,10,20,1.0
+20,plain,6503,8,18,0.938
+50,weighted,6175,10,20,1.0
+50,plain,6175,8,18,0.946
+100,weighted,5862,10,20,1.0
+100,plain,5862,8,17,0.954
+200,weighted,5347,10,20,0.997
+200,plain,5347,8,18,0.965

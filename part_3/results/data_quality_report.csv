@@ -1,0 +1,4 @@
+rule,violations counted on,violations_found,repaired,repair
+R1 same airport under two codes,routes with an endpoint without airport record,197,70,merge vertices (DJT -> PBI)
+R2 statistics agree with the edges,vertices,141,141,change property values (recompute from edges)
+R3 same coordinates,pairs of vertices,0,0,merge (none found)

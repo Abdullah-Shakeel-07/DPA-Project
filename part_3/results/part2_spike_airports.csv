@@ -1,0 +1,10 @@
+airport,spike_hours,name,rank_weighted,is_hub
+SFO,25,San Francisco International Airport,15,True
+SAN,13,San Diego International Airport,25,False
+RSW,11,Southwest Florida International Airport,50,False
+LAS,6,Harry Reid International Airport,8,True
+SEA,5,Seattle–Tacoma International Airport,6,True
+FLL,3,Fort Lauderdale Hollywood International Airport,26,False
+TPA,3,Tampa International Airport,29,False
+EWR,2,Newark Liberty International Airport,18,True
+MCO,1,Orlando International Airport,13,True
