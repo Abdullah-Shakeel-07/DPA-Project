@@ -2,7 +2,7 @@
 
 Group: Abdullah Shakeel, Salma Ellouxe
 
-All Part 3 files are in this `part_3` folder. It has its own `Dockerfile` and `compose.yaml` (same setup as the GraphFrames practical: Spark 3.5.3 + GraphFrames 0.8.4).
+All Part 3 files are in this `part_3` folder. It has its own `Dockerfile` and `compose.yaml`.
 
 ## Question
 
@@ -34,16 +34,16 @@ Vertex attributes:
 
 | Attribute | Source |
 |---|---|
-| `id` | OurAirports `iata_code` (PBI is repaired by rule R1) |
+| `id` | OurAirports `iata_code`  |
 | `icao_code`, `name`, `type`, `municipality`, `elevation_ft` | OurAirports, through Part 1 `data/clean/airports` |
 | `state` | OurAirports `iso_region` without `US-` |
 | `lat`, `lon` | OurAirports `latitude_deg`, `longitude_deg` |
 | `departures`, `arrivals` | number of BTS flights leaving / arriving (recomputed from the clean edges, rule R2) |
-| `avg_dep_delay`, `avg_arr_delay` | mean BTS `DepDelay` / `ArrDelay` in minutes (recomputed, rule R2) |
-| `turnarounds` | planes that arrive and leave again the same day, same rule as Part 1 (recomputed, rule R2) |
-| `alt_iata` | the OurAirports code of a merged airport (rule R1) |
+| `avg_dep_delay`, `avg_arr_delay` | mean BTS `DepDelay` / `ArrDelay` in minutes |
+| `turnarounds` | planes that arrive and leave again the same day, same rule as Part 1  |
+| `alt_iata` | the OurAirports code of a merged airport  |
 
-Edge attributes (all from Part 1 `data/clean/flights`):
+Edge attributes (all from Part 1 data):
 
 | Attribute | Source |
 |---|---|
@@ -84,7 +84,7 @@ cd part_3
 docker compose up -d --build
 ```
 
-Jupyter is on http://localhost:8890 (no password, only reachable from your machine).
+Jupyter is on http://localhost:8890 
 
 ### 2. Build the graph from the Part 1 outputs
 
